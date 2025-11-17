@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Noise Canvas with Sliders</title>
+    <script src="https://cdn.jsdelivr.net/npm/noisejs@2.1.0/index.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        #controls {
+            padding: 10px;
+            background: #eee;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        label {
+            display: flex;
+            flex-direction: column;
+            font-family: sans-serif;
+            font-size: 14px;
+        }
+
+        canvas {
+            flex: 1;
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="controls">
+        <label>Speed
+            <input type="range" id="speedSlider" min="0" max="5" step="0.01" value="1">
+        </label>
+        <label>Stretch
+            <input type="range" id="stretchSlider" min="50" max="2000" step="1" value="500">
+        </label>
+        <label>Transition Width
+            <input type="range" id="transitionSlider" min="50" max="3000" step="1" value="1000">
+        </label>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        let noise = new Noise(Math.random());
+        let canvas = document.getElementById("canvas");
+        let ctx = canvas.getContext("2d");
+
+        // Sliders
+        const speedSlider = document.getElementById("speedSlider");
+        const stretchSlider = document.getElementById("stretchSlider");
+        const transitionSlider = document.getElementById("transitionSlider");
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight - document.getElementById("controls").offsetHeight;
+            ctx = canvas.getContext("2d");
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "black";
+
+        let lastTime = performance.now();
+        let t = 0;
+        function relevance(x, t0, scale = 1000) {
+            if (x < t0) return 0;
+            let t = (x - t0) / scale;
+            t = Math.max(0, Math.min(1, t));
+            return t * t * (3 - 2 * t);   // smoothstep
+        }
+        function scaledNoise(x, y) {
+            return (noise.perlin2(x, y) + 1) / 2;
+        }
+        function f(x, t, t0, stretch, scale) {
+            let rel = relevance(x, t0, scale);
+            let actual = scaledNoise(x / stretch, 123413);
+            let error = scaledNoise(x / stretch, t / 10);
+            return (1 - rel) * actual + rel * error;
+        }
+        function draw() {
+            const now = performance.now();
+            const delta = (now - lastTime) / 1000;
+            lastTime = now;
+
+            let stretch = parseFloat(stretchSlider.value);
+            let speed = parseFloat(speedSlider.value);
+            let scale = parseFloat(transitionSlider.value);
+
+            t += speed * delta;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+
+            let t0 = t * 30;
+
+            for (let x = 0; x < canvas.width; x++) {
+                let y = canvas.height * f(x, t, t0, stretch,scale);
+                //         let a = noise.perlin2(x / stretch, 0) + relevance(x, t0) * noise.perlin2(x / stretch, t / 5);
+                //         a += 1 + relevance(x, t0);
+                //         let y = canvas.height * (a / (2 * (1 + relevance(x, t0))));
+                //         if (x === Math.round(t0)) t0y = y;
+                ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(t0, canvas.height * f(t0, t, t0, stretch,scale), 10, 0, 2 * Math.PI);
+            ctx.fillStyle = "red";
+            ctx.fill();
+            requestAnimationFrame(draw);
+        }
+        draw();
+    </script>
+
+</body>
+
+</html>
