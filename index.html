@@ -49,6 +49,9 @@
         <label>Transition Width
             <input type="range" id="transitionSlider" min="50" max="3000" step="1" value="1000">
         </label>
+        <label>N
+            <input type="range" id="nslider" min="1" max="8" step="1" value="5">
+        </label>
     </div>
 
     <canvas id="canvas"></canvas>
@@ -62,6 +65,7 @@
         const speedSlider = document.getElementById("speedSlider");
         const stretchSlider = document.getElementById("stretchSlider");
         const transitionSlider = document.getElementById("transitionSlider");
+        const nslider = document.getElementById("nslider");
 
         function resizeCanvas() {
             canvas.width = window.innerWidth;
@@ -82,13 +86,19 @@
             t = Math.max(0, Math.min(1, t));
             return t * t * (3 - 2 * t);   // smoothstep
         }
-        function scaledNoise(x, y) {
-            return (noise.perlin2(x, y) + 1) / 2;
+        function scaledNoise(x, y, N) {
+            let res = 0;
+            let div = 0;
+            for (let i = 0; i < N; i++) {
+                div += i * i + 1;
+                res += (i * i + 1) * (noise.perlin2(x / (1 << i), y / (i + 1)) + 1) / (2);
+            }
+            return res / div;
         }
-        function f(x, t, t0, stretch, scale) {
+        function f(x, t, t0, stretch, scale, N) {
             let rel = relevance(x, t0, scale);
-            let actual = scaledNoise(x / stretch, 123413);
-            let error = scaledNoise(x / stretch, t / 10);
+            let actual = scaledNoise(x / stretch, 123413, N);
+            let error = scaledNoise(x / stretch, t / 10, N);
             return (1 - rel) * actual + rel * error;
         }
         function draw() {
@@ -99,6 +109,7 @@
             let stretch = parseFloat(stretchSlider.value);
             let speed = parseFloat(speedSlider.value);
             let scale = parseFloat(transitionSlider.value);
+            let N = parseFloat(nslider.value);
 
             t += speed * delta;
 
@@ -109,7 +120,7 @@
             let t0 = t * 30;
 
             for (let x = 0; x < canvas.width; x++) {
-                let y = canvas.height * f(x, t, t0, stretch,scale);
+                let y = canvas.height * f(x, t, t0, stretch, scale, N);
                 //         let a = noise.perlin2(x / stretch, 0) + relevance(x, t0) * noise.perlin2(x / stretch, t / 5);
                 //         a += 1 + relevance(x, t0);
                 //         let y = canvas.height * (a / (2 * (1 + relevance(x, t0))));
@@ -118,7 +129,7 @@
             }
             ctx.stroke();
             ctx.beginPath();
-            ctx.arc(t0, canvas.height * f(t0, t, t0, stretch,scale), 10, 0, 2 * Math.PI);
+            ctx.arc(t0, canvas.height * f(t0, t, t0, stretch, scale, N), 10, 0, 2 * Math.PI);
             ctx.fillStyle = "red";
             ctx.fill();
             requestAnimationFrame(draw);
